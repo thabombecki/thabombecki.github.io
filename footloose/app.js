@@ -546,9 +546,11 @@
     stats.replaceChildren();
     if (day) {
       const moving = day.segments.filter(s => isVisible(s.mode)).reduce((s, x) => s + (x.end - x.start), 0);
-      for (const [v, l] of [[kmv(distKm(day)), 'km'], [moving ? dur(moving) : '–', 'moving'], [String(day.stops.length), day.stops.length === 1 ? 'stop' : 'stops']]) {
-        stats.append(el('div', { className: 'chip' }, el('b', { textContent: v }), el('span', { textContent: l })));
-      }
+      const stopsTxt = day.stops.length + (day.stops.length === 1 ? ' stop' : ' stops');
+      stats.append(
+        el('div', { className: 'dist' }, el('b', { textContent: kmv(distKm(day)) }), el('span', { textContent: 'km' })),
+        el('div', { className: 'subtext', textContent: (moving ? dur(moving) : '–') + ' moving · ' + stopsTxt })
+      );
     }
     drawMap();
     renderStops();

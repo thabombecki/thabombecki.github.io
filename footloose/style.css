@@ -101,12 +101,11 @@ button { font: inherit; }
 .dayPane { display: flex; flex-direction: column; overflow: hidden; }
 .day-head { flex: none; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .day-title h2 { font-size: 18px; font-weight: 650; letter-spacing: 0; min-width: 190px; text-align: center; }
-.chips { display: flex; gap: 8px; }
-.chip { display: flex; align-items: baseline; gap: 5px; padding: 6px 11px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; }
-.chip b { font-size: 16px; font-variant-numeric: tabular-nums; }
-.chip span { font-size: 12px; color: var(--mute); }
-.chip:first-child { border-color: rgba(208, 238, 20, .45); }
-.chip:first-child b { color: var(--accent); }
+.day-stats { flex: none; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.day-stats .dist { display: flex; align-items: baseline; gap: 6px; }
+.day-stats .dist b { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.day-stats .dist span { font-size: 16px; color: var(--mute); }
+.day-stats .subtext { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 
 .day-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .mapwrap { flex: 1; min-width: 0; position: relative; }
@@ -238,8 +237,8 @@ button { font: inherit; }
   .day-title h2 { font-size: 15px; min-width: 0; }
   .day-head .btn.icon { width: 32px; height: 32px; }
   .day-head .spacer { flex-basis: 100%; height: 0; }
-  .chips { gap: 6px; flex-wrap: wrap; }
-  .chip { padding: 4px 9px; }
+  .day-stats { margin-bottom: 6px; gap: 4px 10px; }
+  .day-stats .dist b { font-size: 32px; }
 
   .dash-bar { gap: 8px; flex-wrap: wrap; }
   .dash-bar .title { display: none; }
