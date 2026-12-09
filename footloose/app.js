@@ -13,6 +13,15 @@
   const MODE = Object.fromEntries(MODES.map(m => [m.key, m]));
   const bucket = mode => (MODE[mode] ? mode : 'vehicle');
   const STOP_COLOR = '#b388ff';
+  // The walked route fades from blue at the start through green to the brand yellow at the end.
+  const TRAIL = ['#3fa9ff', '#35d07f', '#d0ee14'];
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const trailAt = f => {
+    const x = Math.min(1, Math.max(0, f)) * (TRAIL.length - 1), i = Math.min(TRAIL.length - 2, Math.floor(x)), t = x - i;
+    const a = hex(TRAIL[i]), b = hex(TRAIL[i + 1]);
+    return 'rgb(' + a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',') + ')';
+  };
+  const TRAIL_CSS = 'linear-gradient(90deg,' + TRAIL.join(',') + ')';
   const ACCENT = '#d0ee14';
   const DAY_MS = 86400000;
 
@@ -273,7 +282,7 @@
     $('dailySub').textContent = keys.length ? `${shortDate(keys[0])} – ${shortDate(keys[keys.length - 1])} · click a day to open it` : '';
     const lg = $('dailyLegend');
     lg.replaceChildren();
-    for (const m of mods) { const i = el('i'); i.style.background = m.color; lg.append(el('span', {}, i, m.name)); }
+    for (const m of mods) { const i = el('i'); i.style.background = m.key === 'walking' ? TRAIL_CSS : m.color; lg.append(el('span', {}, i, m.name)); }
     const ln = el('i', { className: 'ln' }); ln.style.background = '#fff';
     lg.append(el('span', {}, ln, '7-day average'));
 
@@ -512,16 +521,31 @@
 
     const bounds = [];
     let first = null, last = null;
+    // walking segments share one gradient that runs along the day's walked distance
+    const walkTotal = day.segments.reduce((a, x) => a + (bucket(x.mode) === 'walking' && isVisible(x.mode) ? x.distance : 0), 0);
+    let walked = 0;
     for (const s of day.segments) {
       if (s.pts.length < 2) continue;
-      const vis = isVisible(s.mode), color = MODE[bucket(s.mode)].color;
+      const vis = isVisible(s.mode), mode = bucket(s.mode), color = MODE[mode].color;
+      const tip = `${MODE[mode].name} · ${km(s.distance)} km · ${hm(s.start)}–${hm(s.end)}`;
       if (vis) {
         L.polyline(s.pts, { color, weight: 12, opacity: 0.16, interactive: false }).addTo(mapLayer);
         if (!first || s.start < first.t) first = { t: s.start, p: s.pts[0] };
         if (!last || s.end > last.t) last = { t: s.end, p: s.pts[s.pts.length - 1] };
       }
-      L.polyline(s.pts, { color, weight: vis ? 5 : 2, opacity: vis ? 0.95 : 0.5, dashArray: vis ? null : '4 6', lineCap: 'round', lineJoin: 'round' })
-        .bindTooltip(`${MODE[bucket(s.mode)].name} · ${km(s.distance)} km · ${hm(s.start)}–${hm(s.end)}`, { sticky: true }).addTo(mapLayer);
+      if (vis && mode === 'walking' && walkTotal > 0) {
+        // Leaflet has no gradient stroke, so draw short pieces, each in its own colour
+        const per = s.distance / (s.pts.length - 1);
+        for (let k = 1; k < s.pts.length; k++) {
+          const f = Math.min(1, (walked + per * (k - 0.5)) / walkTotal);
+          L.polyline([s.pts[k - 1], s.pts[k]], { color: trailAt(f), weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' })
+            .bindTooltip(tip, { sticky: true }).addTo(mapLayer);
+        }
+        walked += s.distance;
+      } else {
+        L.polyline(s.pts, { color, weight: vis ? 5 : 2, opacity: vis ? 0.95 : 0.5, dashArray: vis ? null : '4 6', lineCap: 'round', lineJoin: 'round' })
+          .bindTooltip(tip, { sticky: true }).addTo(mapLayer);
+      }
       bounds.push(...s.pts);
     }
     if (first) L.circleMarker(first.p, { radius: 7, color: '#fff', weight: 2, fillColor: '#35d07f', fillOpacity: 1 }).bindTooltip('Start ' + hm(first.t)).addTo(mapLayer);
