@@ -99,8 +99,8 @@ button { font: inherit; }
 .none { color: var(--mute); padding: 8px; cursor: default; }
 
 .dayPane { display: flex; flex-direction: column; overflow: hidden; }
-.day-head { flex: none; display: flex; align-items: baseline; gap: 10px 14px; margin-bottom: 12px; flex-wrap: wrap; }
-.day-nav { display: flex; align-items: baseline; gap: 10px; margin-left: auto; flex: none; }
+.day-head { flex: none; display: flex; align-items: last baseline; gap: 10px 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.day-nav { display: flex; align-items: last baseline; gap: 10px; margin-left: auto; flex: none; }
 .day-title h2 { font-size: 18px; font-weight: 650; letter-spacing: 0; min-width: 190px; text-align: center; }
 .day-stats { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .day-stats .dist { display: flex; align-items: baseline; gap: 6px; }
