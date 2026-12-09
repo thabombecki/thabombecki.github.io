@@ -622,27 +622,31 @@
     say(`Backup saved: ${days.length} day${days.length === 1 ? '' : 's'}, ${notes.size} note${notes.size === 1 ? '' : 's'}.`);
   }
 
-  async function restoreBackup(text) {
+  async function restoreBackup(text, touched) {
     const b = JSON.parse(text);
     if (!Array.isArray(b.days)) throw new Error('This backup file looks damaged.');
     const ns = Array.isArray(b.notes) ? b.notes : [];
     await tx('days', 'readwrite', s => { b.days.forEach(d => s.put(d)); });
     await tx('notes', 'readwrite', s => { ns.forEach(n => s.put(n)); });
     ns.forEach(n => notes.set(n.k, n.name));
-    return b.days.length;
+    b.days.forEach(d => touched.add(d.date));
   }
 
   async function importFiles(files) {
-    let added = 0, nFiles = 0;
+    let nFiles = 0;
+    const touched = new Set();
     for (const f of files) {
       try {
         say('Reading ' + f.name + '…');
         const text = await f.text();
-        if (BACKUP_MARKS.some(m => text.startsWith(m))) added += await restoreBackup(text);
+        if (BACKUP_MARKS.some(m => text.startsWith(m))) await restoreBackup(text, touched);
         else {
           const parsed = Walk.parseFile(text, f.name);
-          await tx('days', 'readwrite', s => { parsed.forEach(d => s.put(d)); });
-          added += parsed.length;
+          // merge into any day already stored; replacing would wipe an earlier file for the same day
+          await tx('days', 'readwrite', s => {
+            parsed.forEach(d => { const g = s.get(d.date); g.onsuccess = () => s.put(Walk.mergeDay(g.result, d)); });
+          });
+          parsed.forEach(d => touched.add(d.date));
         }
         nFiles++;
       } catch (e) {
@@ -653,6 +657,7 @@
     days = await tx('days', 'readonly', s => s.getAll());
     days.sort((a, b) => (a.date < b.date ? -1 : 1));
     renderAll();
+    const added = touched.size;
     say(added ? `Imported ${added} day${added === 1 ? '' : 's'} from ${nFiles} file${nFiles === 1 ? '' : 's'}.` : 'No walks or stops found in that file.');
   }
 

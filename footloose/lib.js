@@ -237,6 +237,19 @@
     return out;
   }
 
+  // Merge an imported day into the one already stored. Anything already stored that
+  // overlaps in time with something in the new file is replaced by the new file's version
+  // (re-importing a file, or a file that grew during the day, never double counts).
+  // Anything that does not overlap is kept, so two files for one day both survive.
+  function mergeDay(old, inc) {
+    if (!old) return inc;
+    const fresh = [...inc.segments, ...inc.stops];
+    const clash = x => fresh.some(f => x.start < f.end && f.start < x.end);
+    const segments = old.segments.filter(x => !clash(x)).concat(inc.segments).sort((a, b) => a.start - b.start);
+    const stops = old.stops.filter(x => !clash(x)).concat(inc.stops).sort((a, b) => a.start - b.start);
+    return { date: inc.date, segments, stops, source: inc.source };
+  }
+
   function dayDistance(day, footOnly) {
     return day.segments.reduce((s, x) => s + (!footOnly || isFoot(x.mode) ? x.distance : 0), 0);
   }
@@ -257,7 +270,7 @@
     return groupByDay(r.segments, r.stops, source);
   }
 
-  const api = { DEFAULTS, hav, processPoints, parseGpx, parseTimeline, parseFile, groupByDay, dayKey, dayDistance, isFoot, normMode };
+  const api = { DEFAULTS, hav, processPoints, parseGpx, parseTimeline, parseFile, groupByDay, mergeDay, dayKey, dayDistance, isFoot, normMode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Walk = api;
 })(typeof self !== 'undefined' ? self : this);
