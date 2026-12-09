@@ -39,7 +39,8 @@ h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: up
 #days li b { font-variant-numeric: tabular-nums; }
 .none { color: var(--mute); padding: 8px 10px; }
 
-footer { margin-top: auto; }
+footer { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--mute); }
 button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; cursor: pointer; }
 button:hover { border-color: var(--mute); }
 

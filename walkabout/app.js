@@ -159,14 +159,46 @@
   /* ---------- import ---------- */
   function say(text, err) { const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; }
 
+  const BACKUP_MARK = '{"app":"walkabout-backup"';
+
+  function downloadBackup() {
+    if (!days.length) { say('Nothing to back up yet.', true); return; }
+    const payload = {
+      app: 'walkabout-backup', version: 1, saved: new Date().toISOString(),
+      days, notes: [...notes].map(([k, name]) => ({ k, name })),
+    };
+    // "app" is the first key, so restore can recognise the file from its first characters.
+    const text = JSON.stringify(payload);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = el('a', { href: url, download: 'walkabout-backup-' + Walk.dayKey(Date.now()) + '.json' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say(`Backup saved: ${days.length} day${days.length === 1 ? '' : 's'}, ${notes.size} note${notes.size === 1 ? '' : 's'}.`);
+  }
+
+  async function restoreBackup(text) {
+    const b = JSON.parse(text);
+    if (!Array.isArray(b.days)) throw new Error('This backup file looks damaged.');
+    const ns = Array.isArray(b.notes) ? b.notes : [];
+    await tx('days', 'readwrite', s => { b.days.forEach(d => s.put(d)); });
+    await tx('notes', 'readwrite', s => { ns.forEach(n => s.put(n)); });
+    ns.forEach(n => notes.set(n.k, n.name));
+    return b.days.length;
+  }
+
   async function importFiles(files) {
     let added = 0, nFiles = 0;
     for (const f of files) {
       try {
         say('Reading ' + f.name + '…');
-        const parsed = Walk.parseFile(await f.text(), f.name);
-        await tx('days', 'readwrite', s => { parsed.forEach(d => s.put(d)); });
-        added += parsed.length; nFiles++;
+        const text = await f.text();
+        if (text.startsWith(BACKUP_MARK)) added += await restoreBackup(text);
+        else {
+          const parsed = Walk.parseFile(text, f.name);
+          await tx('days', 'readwrite', s => { parsed.forEach(d => s.put(d)); });
+          added += parsed.length;
+        }
+        nFiles++;
       } catch (e) {
         say(f.name + ': ' + e.message, true);
         return;
@@ -192,8 +224,9 @@
     drop.addEventListener('drop', e => importFiles([...e.dataTransfer.files]));
 
     $('foot').onchange = e => { footOnly = e.target.checked; renderAll(); };
+    $('backup').onclick = downloadBackup;
     $('clear').onclick = async () => {
-      if (!confirm('Delete all imported walks and notes from this browser?')) return;
+      if (!confirm('Delete all imported walks and notes from this browser?\n\nDownload a backup first if you want to keep them.')) return;
       await tx('days', 'readwrite', s => s.clear());
       await tx('notes', 'readwrite', s => s.clear());
       days = []; notes = new Map(); selected = null;

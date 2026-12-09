@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Walkabout</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=202612090836">
+<link rel="stylesheet" href="style.css?v=202612090841">
 </head>
 <body>
 <aside id="side">
@@ -15,7 +15,7 @@
   </header>
 
   <label id="drop" for="file">
-    <strong>Import</strong> Timeline .json or .gpx
+    <strong>Import</strong> Timeline .json, .gpx or a backup
     <span>click or drop files here</span>
     <input id="file" type="file" accept=".json,.gpx,application/json" multiple hidden>
   </label>
@@ -34,12 +34,16 @@
     <ul id="days"></ul>
   </section>
 
-  <footer><button id="clear" type="button">Clear all data</button></footer>
+  <footer>
+    <button id="backup" type="button">Download backup</button>
+    <button id="clear" type="button">Clear all data</button>
+    <p class="hint">To restore, import the backup file above.</p>
+  </footer>
 </aside>
 <main id="map"></main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="lib.js?v=202612090836"></script>
-<script src="app.js?v=202612090836"></script>
+<script src="lib.js?v=202612090841"></script>
+<script src="app.js?v=202612090841"></script>
 </body>
 </html>
