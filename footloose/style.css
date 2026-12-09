@@ -104,7 +104,7 @@ button { font: inherit; }
 .day-stats { flex: none; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .day-stats .dist { display: flex; align-items: baseline; gap: 6px; }
 .day-stats .dist b { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
-.day-stats .dist span { font-size: 16px; color: var(--mute); }
+.day-stats .dist span { font-size: 16px; color: var(--accent); }
 .day-stats .subtext { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 
 .day-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
