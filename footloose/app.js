@@ -3,19 +3,22 @@
   const $ = id => document.getElementById(id);
   const SVGNS = 'http://www.w3.org/2000/svg';
 
-  /* Categorical slots 1-4 in fixed order (validated for the dark surface). */
+  /* Activity colours: walking is the brand yellow; the rest are chosen to stay distinct from it on a dark surface. */
   const MODES = [
-    { key: 'walking', name: 'Walking', color: '#3b95f5' },
-    { key: 'running', name: 'Running', color: '#f2692a' },
-    { key: 'cycling', name: 'Cycling', color: '#0fb590' },
-    { key: 'vehicle', name: 'Vehicle / other', color: '#cc9006' },
+    { key: 'walking', name: 'Walking', color: '#ffd60a' },
+    { key: 'running', name: 'Running', color: '#ff7a45' },
+    { key: 'cycling', name: 'Cycling', color: '#2dd4bf' },
+    { key: 'vehicle', name: 'Vehicle / other', color: '#8b90a8' },
   ];
   const MODE = Object.fromEntries(MODES.map(m => [m.key, m]));
   const bucket = mode => (MODE[mode] ? mode : 'vehicle');
-  const STOP_COLOR = '#f06595';
+  const STOP_COLOR = '#b388ff';
+  const ACCENT = '#ffd60a';
   const DAY_MS = 86400000;
 
   /* ---------- storage (IndexedDB, stays on this device) ---------- */
+  // The database keeps its original name ("walkabout") so data imported before the
+  // rename to Footloose is still found. Do not rename it without a migration.
   let db;
   const openDb = () => new Promise((res, rej) => {
     const q = indexedDB.open('walkabout', 1);
@@ -39,8 +42,9 @@
   let notes = new Map();    // stop.start -> name
   let selected = null;      // date string
   let footOnly = true;
-  let rangeDays = 14;       // 0 = all
+  let rangeDays = 14;       // dashboard range, 0 = all
   let tableView = false;
+  let view = 'walks';       // 'walks' | 'dash'
 
   const visibleModes = () => (footOnly ? MODES.filter(m => m.key === 'walking' || m.key === 'running') : MODES);
   const isVisible = mode => visibleModes().some(m => m.key === bucket(mode));
@@ -71,7 +75,6 @@
     if (parent) parent.append(e);
     return e;
   }
-  const PIN = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>';
 
   /* ---------- data helpers ---------- */
   // km per visible mode for a day
@@ -141,12 +144,13 @@
       sv('line', { x1: f.l, x2: f.l + f.iw, y1: y, y2: y, class: v === 0 ? 'axis' : 'grid' }, f.svg);
       sv('text', { x: f.l - 6, y: y + 3.5, 'text-anchor': 'end' }, f.svg).textContent = tickLabel(v);
     }
-    sv('text', { x: f.l - 6, y: f.t - 13, 'text-anchor': 'end' }, f.svg).textContent = 'km';
+    sv('text', { x: f.l - 6, y: f.t - 10, 'text-anchor': 'end' }, f.svg).textContent = 'km';
   }
 
-  /* Stacked columns by mode. items: [{key, parts, tipTitle, label}] */
+  /* Stacked columns by mode. items: [{key, parts, tipTitle, label}]. Height follows the box. */
   function stackedColumns(box, items, o) {
-    const f = frame(box, o.height, { l: 36, r: 8, t: 16, b: 22 });
+    const H = Math.max(120, box.clientHeight);
+    const f = frame(box, H, { l: 36, r: 8, t: 24, b: 22 });
     const mods = visibleModes();
     const totals = items.map(it => mods.reduce((s, m) => s + it.parts[m.key], 0));
     const lineVals = o.line || [];
@@ -180,7 +184,7 @@
         sv('path', { d: barPath(x, bottom - gap - h, bw, h, k === lastIdx ? 4 : 0), fill: m.color }, g);
       });
       if (i % every === 0 || i === n - 1 && every === 1) {
-        sv('text', { x: x + bw / 2, y: o.height - 6, 'text-anchor': 'middle' }, f.svg).textContent = it.label;
+        sv('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle' }, f.svg).textContent = it.label;
       }
       if (i === maxI && totals[i] > 0 && slot >= 18) {
         sv('text', { x: x + bw / 2, y: yOf(totals[i]) - 5, 'text-anchor': 'middle', class: 'val' }, f.svg).textContent = kmv(totals[i]);
@@ -194,7 +198,6 @@
         g.classList.add('hl');
         const rows = mods.filter(m => it.parts[m.key] > 0).map(m => ({ c: m.color, l: m.name, v: kmv(it.parts[m.key]) + ' km' }));
         if (rows.length !== 1) rows.push({ l: 'Total', v: kmv(totals[i]) + ' km' });
-        if (!rows.length) rows.push({ l: 'No distance', v: '0 km' });
         showTip(e, it.tipTitle, rows);
       };
       hit.onpointerleave = () => { g.classList.remove('hl'); hideTip(); };
@@ -204,12 +207,15 @@
     if (lineVals.length) {
       const pts = lineVals.map((v, i) => (v == null ? null : [f.l + slot * i + slot / 2, yOf(v)])).filter(Boolean);
       if (pts.length > 1) {
-        sv('path', { d: 'M' + pts.map(p => p.map(c => c.toFixed(1)).join(',')).join('L'), fill: 'none', stroke: '#f2f2f7', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0.9, 'pointer-events': 'none' }, f.svg);
+        const d = 'M' + pts.map(p => p.map(c => c.toFixed(1)).join(',')).join('L');
+        // dark casing so the white line stays readable over the yellow bars
+        sv('path', { d, fill: 'none', stroke: '#0b0b0e', 'stroke-width': 4.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0.75, 'pointer-events': 'none' }, f.svg);
+        sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'pointer-events': 'none' }, f.svg);
       }
     }
   }
 
-  /* ---------- tiles ---------- */
+  /* ---------- dashboard: tiles ---------- */
   function tile(cls, label, value, unit, sub, subCls) {
     const t = el('div', { className: 'tile ' + cls },
       el('div', { className: 'lbl', textContent: label }),
@@ -225,8 +231,8 @@
     const max = Math.max(0.001, ...vals);
     const pts = vals.map((v, i) => [(i / (vals.length - 1)) * W, H - 3 - (v / max) * (H - 8)]);
     const line = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
-    sv('path', { d: line + `L${W},${H}L0,${H}Z`, fill: '#3b95f5', opacity: 0.14 }, svg);
-    sv('path', { d: line, fill: 'none', stroke: '#3b95f5', 'stroke-width': 2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, svg);
+    sv('path', { d: line + `L${W},${H}L0,${H}Z`, fill: ACCENT, opacity: 0.14 }, svg);
+    sv('path', { d: line, fill: 'none', stroke: ACCENT, 'stroke-width': 2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, svg);
     return svg;
   }
 
@@ -260,15 +266,15 @@
     box.append(tile('', 'All imported data', kmv(all), 'km', days.length + (days.length === 1 ? ' day' : ' days')));
   }
 
-  /* ---------- daily chart ---------- */
+  /* ---------- dashboard: daily chart ---------- */
   function renderDaily() {
     const keys = windowKeys();
     const mods = visibleModes();
-    $('dailySub').textContent = keys.length ? `${shortDate(keys[0])} – ${shortDate(keys[keys.length - 1])} · click a day to select it` : '';
+    $('dailySub').textContent = keys.length ? `${shortDate(keys[0])} – ${shortDate(keys[keys.length - 1])} · click a day to open it` : '';
     const lg = $('dailyLegend');
     lg.replaceChildren();
     for (const m of mods) { const i = el('i'); i.style.background = m.color; lg.append(el('span', {}, i, m.name)); }
-    const ln = el('i', { className: 'ln' }); ln.style.background = '#f2f2f7';
+    const ln = el('i', { className: 'ln' }); ln.style.background = '#fff';
     lg.append(el('span', {}, ln, '7-day average'));
 
     // 7-day rolling mean (uses days before the window start too)
@@ -277,16 +283,14 @@
       for (let j = 0; j < 7; j++) s += distKm(byDate.get(addDays(k, -j)));
       return s / 7;
     });
-    const items = keys.map(k => ({
-      key: k, parts: parts(byDate.get(k)), tipTitle: prettyDate(k),
-      label: dateOf(k).getDate() === 1 || keys.length <= 31 ? shortDate(k) : shortDate(k),
-    }));
+    const items = keys.map(k => ({ key: k, parts: parts(byDate.get(k)), tipTitle: prettyDate(k), label: shortDate(k) }));
 
     $('daily').hidden = tableView;
     $('dailyTable').hidden = !tableView;
     if (tableView) { renderDailyTable(keys, mods); return; }
     stackedColumns($('daily'), items, {
-      height: 270, selectedKey: selected, line, onClick: k => { if (byDate.has(k)) select(k); },
+      selectedKey: selected, line,
+      onClick: k => { if (byDate.has(k)) { select(k); setView('walks'); } },
       aria: 'Stacked column chart of distance per day in kilometres, with a 7-day average line.',
     });
   }
@@ -311,7 +315,7 @@
     box.append(table);
   }
 
-  /* ---------- weekly + weekday ---------- */
+  /* ---------- dashboard: weekly + weekday + mix ---------- */
   function renderWeekly() {
     const keys = windowKeys();
     if (!keys.length) { $('weekly').replaceChildren(); return; }
@@ -327,7 +331,7 @@
       }
       items.push({ key: w, parts: p, tipTitle: 'Week of ' + shortDate(w), label: shortDate(w) });
     }
-    stackedColumns($('weekly'), items, { height: 200, aria: 'Column chart of total kilometres per week.' });
+    stackedColumns($('weekly'), items, { aria: 'Column chart of total kilometres per week.' });
   }
 
   function renderWeekday() {
@@ -346,10 +350,9 @@
       for (const m in sums[i]) p[m] = counts[i] ? sums[i][m] / counts[i] : 0;
       return { key: i, parts: p, tipTitle: n + ' average (' + counts[i] + (counts[i] === 1 ? ' day' : ' days') + ')', label: n };
     });
-    stackedColumns($('weekday'), items, { height: 200, aria: 'Column chart of average kilometres per weekday.' });
+    stackedColumns($('weekday'), items, { aria: 'Column chart of average kilometres per weekday.' });
   }
 
-  /* ---------- activity mix ---------- */
   function renderMix() {
     const box = $('mix');
     box.replaceChildren();
@@ -377,8 +380,10 @@
     });
   }
 
-  /* ---------- calendar heatmap (single-hue sequential) ---------- */
-  const RAMP = ['#1d1d28', '#17406e', '#1b64be', '#3b95f5', '#9dc8f7'];
+  const renderCharts = () => { renderTiles(); renderDaily(); renderWeekly(); renderWeekday(); renderMix(); };
+
+  /* ---------- walks: calendar heatmap (single-hue sequential, dark -> bright yellow) ---------- */
+  const RAMP = ['#1f1f26', '#4a3f08', '#8a7109', '#d4b00a', '#ffe14d'];
   function renderCal() {
     const box = $('cal');
     if (!days.length) { box.replaceChildren(); return; }
@@ -388,10 +393,10 @@
     const left = 30, top = 18;
     const W = Math.max(box.clientWidth, 260);
     const cell = Math.max(8, Math.min(22, (W - left) / weeks));
-    const f = frame(box, top + cell * 7 + 4, { l: left, r: 0, t: top, b: 0 });
+    const H = top + cell * 7 + 4;
+    const f = frame(box, H, { l: left, r: 0, t: top, b: 0 });
     f.svg.setAttribute('role', 'img');
     f.svg.setAttribute('aria-label', 'Calendar heatmap of daily distance for the last 26 weeks.');
-    f.svg.setAttribute('viewBox', `0 0 ${W} ${top + cell * 7 + 4}`);
     let max = 0;
     for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) max = Math.max(max, distKm(byDate.get(addDays(firstWeek, w * 7 + d))));
     const level = v => (v <= 0 ? 0 : v < max * 0.25 ? 1 : v < max * 0.5 ? 2 : v < max * 0.75 ? 3 : 4);
@@ -408,7 +413,7 @@
         const key = addDays(wk, d);
         const v = distKm(byDate.get(key));
         const r = sv('rect', { x: left + w * cell + 1, y: top + d * cell + 1, width: cell - 2, height: cell - 2, rx: 3, fill: RAMP[level(v)], class: 'cell' }, f.svg);
-        if (key === selected) { r.setAttribute('stroke', '#fff'); r.setAttribute('stroke-width', 1.5); }
+        if (key === selected) { r.setAttribute('stroke', '#fff'); r.setAttribute('stroke-width', 2); }
         r.onpointermove = e => showTip(e, prettyDate(key), [{ l: byDate.has(key) ? 'Distance' : 'No data', v: kmv(v) + ' km' }]);
         r.onpointerleave = hideTip;
         r.onclick = () => byDate.has(key) && select(key);
@@ -416,114 +421,20 @@
     }
   }
 
-  /* ---------- selected-day card ---------- */
-  function renderDayCard() {
-    const day = byDate.get(selected);
-    $('dayTitle').textContent = day ? prettyDate(day.date) : '–';
-    $('openMap').disabled = !day;
-    const stats = $('dayStats'), chart = $('dayChart'), stops = $('dayStops');
-    stats.replaceChildren(); chart.replaceChildren(); stops.replaceChildren();
-    if (!day) return;
-    const segs = day.segments.filter(s => isVisible(s.mode));
-    const moving = segs.reduce((s, x) => s + (x.end - x.start), 0);
-    for (const [v, l] of [[kmv(distKm(day)), 'km'], [moving ? dur(moving) : '–', 'moving'], [String(day.stops.length), day.stops.length === 1 ? 'stop' : 'stops']]) {
-      stats.append(el('div', {}, el('b', { textContent: v }), el('span', { textContent: l })));
-    }
-    renderDayChart(day, segs);
-    for (const st of day.stops) {
-      stops.append(el('li', {}, el('i'), el('div', {}, el('b', { textContent: notes.get(st.start) || st.name || 'Stop' }),
-        el('br'), hm(st.start) + ' – ' + hm(st.end) + ' · ' + dur(st.end - st.start))));
-    }
-  }
-
-  // cumulative distance through the day, drawn per segment in its mode colour
-  function renderDayChart(day, segs) {
-    const box = $('dayChart');
-    if (!segs.length) { box.append(el('p', { className: 'sub', textContent: 'No walking or running recorded this day.' })); return; }
-    const f = frame(box, 170, { l: 32, r: 12, t: 20, b: 22 });
-    f.svg.setAttribute('role', 'img');
-    f.svg.setAttribute('aria-label', 'Line chart of cumulative distance through the day.');
-    const HR = 3600000;
-    const times = [...segs.map(s => s.start), ...segs.map(s => s.end), ...day.stops.map(s => s.start)];
-    let x0 = Math.floor(Math.min(...times) / HR) * HR, x1 = Math.ceil(Math.max(...times) / HR) * HR;
-    if (x1 - x0 < 2 * HR) x1 = x0 + 2 * HR;
-    const total = segs.reduce((s, x) => s + x.distance / 1000, 0);
-    const scale = niceScale(total);
-    const X = t => f.l + ((t - x0) / (x1 - x0)) * f.iw;
-    const Y = v => f.t + f.ih - (v / scale.max) * f.ih;
-    axisY(f, scale);
-    const span = (x1 - x0) / HR, step = (span <= 6 ? 1 : span <= 12 ? 2 : 3) * HR;
-    for (let t = x0; t <= x1; t += step) {
-      sv('text', { x: X(t), y: 170 - 6, 'text-anchor': 'middle' }, f.svg).textContent = String(new Date(t).getHours()).padStart(2, '0') + ':00';
-    }
-    let cum = 0;
-    const path = [[segs[0].start, 0]];
-    const pieces = [];
-    segs.forEach(s => {
-      const prev = path[path.length - 1];
-      if (s.start > prev[0]) { pieces.push({ gap: true, a: prev, b: [s.start, prev[1]] }); path.push([s.start, prev[1]]); }
-      const a = [s.start, cum]; cum += s.distance / 1000; const b = [s.end, cum];
-      pieces.push({ a, b, color: MODE[bucket(s.mode)].color });
-      path.push(b);
-    });
-    const P = p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1);
-    sv('path', { d: 'M' + path.map(P).join('L') + `L${X(path[path.length - 1][0])},${Y(0)}L${X(path[0][0])},${Y(0)}Z`, fill: '#3b95f5', opacity: 0.1 }, f.svg);
-    for (const p of pieces) {
-      sv('path', { d: 'M' + P(p.a) + 'L' + P(p.b), fill: 'none', stroke: p.gap ? '#3a3a4a' : p.color, 'stroke-width': p.gap ? 1 : 2, 'stroke-linecap': 'round' }, f.svg);
-    }
-    const end = path[path.length - 1];
-    const lastColor = pieces[pieces.length - 1].color;
-    sv('text', { x: X(end[0]) - 8, y: Y(end[1]) - 9, 'text-anchor': 'end', class: 'val' }, f.svg).textContent = kmv(end[1]) + ' km';
-
-    // stops sit on the baseline
-    for (const st of day.stops) {
-      const c = sv('circle', { cx: X(st.start), cy: Y(0), r: 4, fill: STOP_COLOR, stroke: '#14141c', 'stroke-width': 2 }, f.svg);
-      const hit = sv('circle', { cx: X(st.start), cy: Y(0), r: 12, class: 'hit' }, f.svg);
-      hit.onpointermove = e => showTip(e, notes.get(st.start) || st.name || 'Stop', [{ c: STOP_COLOR, l: hm(st.start) + ' – ' + hm(st.end), v: dur(st.end - st.start) }]);
-      hit.onpointerleave = hideTip;
-      void c;
-    }
-
-    // crosshair
-    const cross = sv('line', { y1: f.t, y2: f.t + f.ih, stroke: '#9a9ab0', 'stroke-width': 1, opacity: 0, 'pointer-events': 'none' }, f.svg);
-    const dot = sv('circle', { r: 4, fill: lastColor, stroke: '#14141c', 'stroke-width': 2, opacity: 0, 'pointer-events': 'none' }, f.svg);
-    sv('circle', { cx: X(end[0]), cy: Y(end[1]), r: 4, fill: lastColor, stroke: '#14141c', 'stroke-width': 2, 'pointer-events': 'none' }, f.svg);
-    const at = t => {
-      if (t <= path[0][0]) return path[0][1];
-      for (let i = 1; i < path.length; i++) {
-        if (t <= path[i][0]) { const [ta, va] = path[i - 1], [tb, vb] = path[i]; return tb === ta ? vb : va + ((t - ta) / (tb - ta)) * (vb - va); }
-      }
-      return end[1];
-    };
-    const over = sv('rect', { x: f.l, y: f.t, width: f.iw, height: f.ih, fill: 'transparent' }, f.svg);
-    over.onpointermove = e => {
-      const r = f.svg.getBoundingClientRect();
-      const px = (e.clientX - r.left) * (f.W / r.width);
-      const t = x0 + Math.max(0, Math.min(1, (px - f.l) / f.iw)) * (x1 - x0);
-      const v = at(t);
-      cross.setAttribute('x1', X(t)); cross.setAttribute('x2', X(t)); cross.setAttribute('opacity', 1);
-      dot.setAttribute('cx', X(t)); dot.setAttribute('cy', Y(v)); dot.setAttribute('opacity', 1);
-      showTip(e, hm(t), [{ l: 'Distance so far', v: kmv(v) + ' km' }]);
-    };
-    over.onpointerleave = () => { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); hideTip(); };
-  }
-
-  /* ---------- days list ---------- */
+  /* ---------- walks: days list ---------- */
   function renderDays() {
     const ul = $('days');
     ul.replaceChildren();
+    $('dayCount').textContent = days.length + (days.length === 1 ? ' day' : ' days');
     if (!days.length) { ul.append(el('li', { className: 'none', textContent: 'Nothing imported yet.' })); return; }
     const max = Math.max(0.001, ...days.map(distKm));
     for (const d of [...days].reverse()) {
       const v = distKm(d);
       const meter = el('div', { className: 'meter' }); meter.style.width = Math.max(2, (v / max) * 100) + '%';
-      const mapBtn = el('button', { type: 'button', className: 'mapbtn', title: 'Open map', ariaLabel: 'Open map for ' + prettyDate(d.date) });
-      mapBtn.innerHTML = PIN; // static markup only
-      mapBtn.onclick = e => { e.stopPropagation(); openMap(d.date, mapBtn); };
       const li = el('li', { tabIndex: 0 },
         el('div', { className: 'd' }, prettyDate(d.date),
           el('small', { textContent: d.stops.length + (d.stops.length === 1 ? ' stop' : ' stops') }), meter),
-        el('b', { textContent: kmv(v) + ' km' }), mapBtn);
+        el('b', { textContent: kmv(v) + ' km' }));
       if (d.date === selected) li.className = 'sel';
       li.dataset.date = d.date;
       li.onclick = () => select(d.date);
@@ -537,9 +448,8 @@
     }
   }
 
-  /* ---------- map modal ---------- */
-  let map, mapLayer, mapOpener = null;
-  const modal = $('mapModal');
+  /* ---------- walks: selected day (map + stops) ---------- */
+  let map, mapLayer, stopMarkers = [];
 
   function ensureMap() {
     if (map) return;
@@ -551,6 +461,8 @@
     mapLayer = L.layerGroup().addTo(map);
   }
 
+  function stopLabel(st) { return notes.get(st.start) || st.name || 'Stop'; }
+
   function stopPopup(stop) {
     const wrap = el('div', { className: 'stop-pop' });
     const input = el('input', { type: 'text', placeholder: 'Name / what you ate…', value: notes.get(stop.start) || stop.name || '' });
@@ -560,25 +472,39 @@
       await tx('notes', 'readwrite', s => (name ? s.put({ k: stop.start, name }) : s.delete(stop.start)));
       name ? notes.set(stop.start, name) : notes.delete(stop.start);
       save.textContent = 'Saved';
-      renderDayCard();
+      renderStops();
     };
     wrap.append(el('b', { textContent: 'Stopped ' + dur(stop.end - stop.start) }), el('br'),
       el('small', { textContent: hm(stop.start) + ' – ' + hm(stop.end) }), input, save);
     return wrap;
   }
 
+  function renderStops() {
+    const ul = $('dayStops');
+    ul.replaceChildren();
+    const day = byDate.get(selected);
+    if (!day) return;
+    if (!day.stops.length) { ul.append(el('li', { className: 'none', textContent: 'No stops this day' })); return; }
+    day.stops.forEach((st, i) => {
+      const go = () => { const m = stopMarkers[i]; if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); m.openPopup(); } };
+      const li = el('li', { tabIndex: 0 }, el('i'), el('div', {},
+        el('b', { textContent: stopLabel(st) }),
+        el('small', { textContent: hm(st.start) + ' – ' + hm(st.end) + ' · ' + dur(st.end - st.start) })));
+      li.onclick = go;
+      li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      ul.append(li);
+    });
+  }
+
   function drawMap() {
     ensureMap();
     mapLayer.clearLayers();
+    stopMarkers = [];
     const day = byDate.get(selected);
-    const idx = days.findIndex(d => d.date === selected);
-    $('prevDay').disabled = idx <= 0;
-    $('nextDay').disabled = idx < 0 || idx >= days.length - 1;
-    $('mapTitle').textContent = day ? prettyDate(day.date) : '';
     const lg = $('mapLegend');
     lg.replaceChildren();
-    if (!day) { $('mapMeta').textContent = ''; return; }
-    $('mapMeta').textContent = `${kmv(distKm(day))} km · ${day.stops.length} ${day.stops.length === 1 ? 'stop' : 'stops'}`;
+    $('mapNote').hidden = true;
+    if (!day) return;
 
     const present = new Set(day.segments.map(s => bucket(s.mode)));
     for (const m of MODES) if (present.has(m.key)) { const i = el('i'); i.style.background = m.color; lg.append(el('span', {}, i, m.name)); }
@@ -601,74 +527,94 @@
     if (first) L.circleMarker(first.p, { radius: 7, color: '#fff', weight: 2, fillColor: '#35d07f', fillOpacity: 1 }).bindTooltip('Start ' + hm(first.t)).addTo(mapLayer);
     if (last) L.circleMarker(last.p, { radius: 7, color: '#14141c', weight: 2, fillColor: '#fff', fillOpacity: 1 }).bindTooltip('End ' + hm(last.t)).addTo(mapLayer);
     for (const st of day.stops) {
-      L.circleMarker([st.lat, st.lng], { radius: 8, color: '#fff', weight: 2, fillColor: STOP_COLOR, fillOpacity: 0.95 })
+      const m = L.circleMarker([st.lat, st.lng], { radius: 8, color: '#fff', weight: 2, fillColor: STOP_COLOR, fillOpacity: 0.95 })
         .bindPopup(() => stopPopup(st)).addTo(mapLayer);
+      stopMarkers.push(m);
       bounds.push([st.lat, st.lng]);
     }
     if (bounds.length) map.fitBounds(bounds, { padding: [50, 50], maxZoom: 17 });
-    else $('mapMeta').textContent += ' · no track recorded';
+    else $('mapNote').hidden = false;
   }
 
-  function openMap(date, opener) {
-    if (date && date !== selected) select(date);
-    if (!selected) return;
-    mapOpener = opener || $('openMap');
-    modal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    ensureMap();
-    map.invalidateSize();
+  function renderDayPane() {
+    const day = byDate.get(selected);
+    const idx = days.findIndex(d => d.date === selected);
+    $('prevDay').disabled = idx <= 0;
+    $('nextDay').disabled = idx < 0 || idx >= days.length - 1;
+    $('dayTitle').textContent = day ? prettyDate(day.date) : '–';
+    const stats = $('dayStats');
+    stats.replaceChildren();
+    if (day) {
+      const moving = day.segments.filter(s => isVisible(s.mode)).reduce((s, x) => s + (x.end - x.start), 0);
+      for (const [v, l] of [[kmv(distKm(day)), 'km'], [moving ? dur(moving) : '–', 'moving'], [String(day.stops.length), day.stops.length === 1 ? 'stop' : 'stops']]) {
+        stats.append(el('div', { className: 'chip' }, el('b', { textContent: v }), el('span', { textContent: l })));
+      }
+    }
     drawMap();
-    $('closeMap').focus();
+    renderStops();
   }
-  function closeMap() {
-    if (modal.hidden) return;
-    modal.hidden = true;
-    document.body.style.overflow = '';
-    hideTip();
-    if (mapOpener && document.contains(mapOpener)) mapOpener.focus();
-  }
+
   function stepDay(dir) {
     const idx = days.findIndex(d => d.date === selected) + dir;
     if (idx >= 0 && idx < days.length) select(days[idx].date);
   }
 
-  /* ---------- render orchestration ---------- */
-  function renderCharts() {
-    renderTiles(); renderDaily(); renderWeekly(); renderWeekday(); renderMix(); renderCal();
-  }
-
+  /* ---------- orchestration ---------- */
   function select(date) {
     selected = date;
-    renderDaily(); renderCal(); renderDayCard(); renderDays();
-    if (!modal.hidden) drawMap();
+    if (view === 'walks') { renderCal(); renderDays(); renderDayPane(); }
+    else renderDaily();
   }
 
   function renderAll() {
     const has = days.length > 0;
     $('empty').hidden = has;
-    $('app').hidden = !has;
+    $('viewWalks').hidden = !has || view !== 'walks';
+    $('viewDash').hidden = !has || view !== 'dash';
     byDate = new Map(days.map(d => [d.date, d]));
     if (!byDate.has(selected)) selected = has ? days[days.length - 1].date : null;
-    if (!has) { closeMap(); return; }
-    renderCharts(); renderDayCard(); renderDays();
-    if (!modal.hidden) drawMap();
+    if (!has) { if (mapLayer) mapLayer.clearLayers(); return; }
+    if (view === 'walks') {
+      ensureMap();
+      map.invalidateSize();
+      renderCal(); renderDays(); renderDayPane();
+    } else {
+      renderCharts();
+    }
   }
 
-  /* ---------- import ---------- */
-  function say(text, err) { const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; }
+  function setView(v) {
+    view = v;
+    document.querySelectorAll('#tabs button').forEach(b => {
+      if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+    hideTip();
+    renderAll();
+  }
 
-  const BACKUP_MARK = '{"app":"walkabout-backup"';
+  /* ---------- status toast ---------- */
+  let toastTimer = 0;
+  function say(text, err) {
+    const m = $('msg');
+    m.textContent = text; m.className = err ? 'err' : '';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { m.textContent = ''; m.className = ''; }, err ? 14000 : 6000);
+  }
+
+  /* ---------- backup + import ---------- */
+  // Older backups were written as "walkabout-backup"; both are accepted.
+  const BACKUP_MARKS = ['{"app":"footloose-backup"', '{"app":"walkabout-backup"'];
 
   function downloadBackup() {
     if (!days.length) { say('Nothing to back up yet.', true); return; }
     const payload = {
-      app: 'walkabout-backup', version: 1, saved: new Date().toISOString(),
+      app: 'footloose-backup', version: 1, saved: new Date().toISOString(),
       days, notes: [...notes].map(([k, name]) => ({ k, name })),
     };
     // "app" is the first key, so restore can recognise the file from its first characters.
-    const text = JSON.stringify(payload);
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = el('a', { href: url, download: 'walkabout-backup-' + Walk.dayKey(Date.now()) + '.json' });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+    const a = el('a', { href: url, download: 'footloose-backup-' + Walk.dayKey(Date.now()) + '.json' });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     say(`Backup saved: ${days.length} day${days.length === 1 ? '' : 's'}, ${notes.size} note${notes.size === 1 ? '' : 's'}.`);
@@ -690,7 +636,7 @@
       try {
         say('Reading ' + f.name + '…');
         const text = await f.text();
-        if (text.startsWith(BACKUP_MARK)) added += await restoreBackup(text);
+        if (BACKUP_MARKS.some(m => text.startsWith(m))) added += await restoreBackup(text);
         else {
           const parsed = Walk.parseFile(text, f.name);
           await tx('days', 'readwrite', s => { parsed.forEach(d => s.put(d)); });
@@ -727,6 +673,9 @@
     addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; drop.classList.remove('over'); importFiles([...e.dataTransfer.files]); });
 
     $('foot').onchange = e => { footOnly = e.target.checked; renderAll(); };
+    $('tabs').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); };
+    addEventListener('hashchange', () => { const v = location.hash === '#dash' ? 'dash' : 'walks'; if (v !== view) setView(v); });
+
     $('range').onclick = e => {
       const b = e.target.closest('button[data-r]');
       if (!b) return;
@@ -740,43 +689,54 @@
       e.currentTarget.textContent = tableView ? 'Chart' : 'Table';
       renderDaily();
     };
-    $('backup').onclick = downloadBackup;
+
+    const more = $('more');
+    $('backup').onclick = () => { more.open = false; downloadBackup(); };
     $('clear').onclick = async () => {
+      more.open = false;
       if (!confirm('Delete all imported walks and notes from this browser?\n\nDownload a backup first if you want to keep them.')) return;
       await tx('days', 'readwrite', s => s.clear());
       await tx('notes', 'readwrite', s => s.clear());
       days = []; notes = new Map(); selected = null;
       renderAll(); say('Cleared.');
     };
+    addEventListener('pointerdown', e => { if (more.open && !more.contains(e.target)) more.open = false; });
 
-    $('openMap').onclick = () => openMap(selected, $('openMap'));
-    $('closeMap').onclick = closeMap;
     $('prevDay').onclick = () => stepDay(-1);
     $('nextDay').onclick = () => stepDay(1);
-    modal.addEventListener('pointerdown', e => { if (e.target === modal) closeMap(); });
     addEventListener('keydown', e => {
-      if (modal.hidden) return;
       if (e.key === 'Escape') {
-        // Esc while naming a stop closes just the popup; a second Esc closes the map
-        if (e.target.closest && e.target.closest('.leaflet-popup')) map.closePopup();
-        else closeMap();
-      } else if (e.target.tagName !== 'INPUT') {
-        if (e.key === 'ArrowLeft') stepDay(-1);
-        if (e.key === 'ArrowRight') stepDay(1);
+        if (more.open) more.open = false;
+        else if (map) map.closePopup();
+        return;
       }
+      if (view !== 'walks' || !days.length) return;
+      const t = e.target;
+      if (t.closest && t.closest('input, textarea, select, summary, .leaflet-container')) return;
+      if (e.key === 'ArrowLeft') stepDay(-1);
+      if (e.key === 'ArrowRight') stepDay(1);
     });
 
-    // re-draw charts when the layout width changes
-    let raf = 0, lastW = 0;
-    new ResizeObserver(() => {
-      const w = $('main').clientWidth;
-      if (w === lastW || !days.length) return;
-      lastW = w;
+    // keep charts and the map matched to the available space
+    const sizes = new WeakMap();
+    let raf = 0;
+    const ro = new ResizeObserver(entries => {
+      let changed = false;
+      for (const en of entries) {
+        const w = Math.round(en.contentRect.width), h = Math.round(en.contentRect.height), p = sizes.get(en.target);
+        if (!p || p.w !== w || p.h !== h) { sizes.set(en.target, { w, h }); changed = true; }
+      }
+      if (!changed || !days.length) return;
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => { renderCharts(); renderDayCard(); });
-    }).observe($('main'));
+      raf = requestAnimationFrame(() => {
+        if (view === 'dash') renderCharts();
+        else { renderCal(); if (map) map.invalidateSize(); }
+      });
+    });
+    ro.observe($('viewDash')); ro.observe($('rail')); ro.observe($('mapWrap'));
 
-    renderAll();
+    view = location.hash === '#dash' ? 'dash' : 'walks';
+    setView(view);
   }
 
   init().catch(e => say('Could not start: ' + e.message, true));

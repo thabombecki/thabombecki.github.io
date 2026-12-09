@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<title>Footloose</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b0b0e'/%3E%3Cg fill='%23ffd60a' transform='translate(1 0) translate(1.2 1.2) scale(.9)'%3E%3Cellipse cx='12.6' cy='16' rx='5' ry='6.4' transform='rotate(-8 12.6 16)'/%3E%3Ccircle cx='16.2' cy='6.4' r='2.4'/%3E%3Ccircle cx='12' cy='4.6' r='1.7'/%3E%3Ccircle cx='8.6' cy='5.4' r='1.5'/%3E%3Ccircle cx='6' cy='7.6' r='1.3'/%3E%3Ccircle cx='4.5' cy='10.6' r='1.1'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css?v=202612090939">
+</head>
+<body>
+
+<!-- shared icons -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-foot" viewBox="0 0 24 24">
+    <g transform="translate(1 0)">
+      <ellipse cx="12.6" cy="16" rx="5" ry="6.4" transform="rotate(-8 12.6 16)"/>
+      <circle cx="16.2" cy="6.4" r="2.4"/><circle cx="12" cy="4.6" r="1.7"/><circle cx="8.6" cy="5.4" r="1.5"/>
+      <circle cx="6" cy="7.6" r="1.3"/><circle cx="4.5" cy="10.6" r="1.1"/>
+    </g>
+  </symbol>
+  <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></symbol>
+  <symbol id="ic-dash" viewBox="0 0 24 24"><path d="M5 20V11m7 9V4m7 16v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="ic-up" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header id="top">
+  <div class="brand">
+    <svg class="foot" aria-hidden="true"><use href="#ic-foot" fill="currentColor"/></svg>
+    <h1>Footloose</h1>
+  </div>
+
+  <nav id="tabs" class="tabs" aria-label="Views">
+    <button type="button" data-v="walks" aria-current="page"><svg aria-hidden="true"><use href="#ic-walk"/></svg>Walks</button>
+    <button type="button" data-v="dash"><svg aria-hidden="true"><use href="#ic-dash"/></svg>Dashboard</button>
+  </nav>
+
+  <div class="spacer"></div>
+
+  <label class="toggle"><input id="foot" type="checkbox" checked><span class="sw"></span>
+    <span class="long">Walking &amp; running only</span><span class="short">Walk/run</span></label>
+
+  <label id="drop" for="file" class="btn primary">
+    <svg width="16" height="16" aria-hidden="true"><use href="#ic-up"/></svg><span class="lbl">Import</span>
+    <input id="file" type="file" accept=".json,.gpx,application/json" multiple hidden>
+  </label>
+
+  <details class="more" id="more">
+    <summary class="btn icon" aria-label="More actions">⋯</summary>
+    <div class="menu">
+      <button id="backup" type="button">Download backup</button>
+      <button id="clear" type="button" class="danger">Clear all data…</button>
+    </div>
+  </details>
+</header>
+
+<p id="msg" role="status"></p>
+
+<main id="views">
+  <div id="empty" hidden>
+    <svg class="foot" aria-hidden="true"><use href="#ic-foot" fill="currentColor"/></svg>
+    <h2>Drop a Timeline .json, .gpx or backup file anywhere</h2>
+    <p>Your data stays in this browser. Use <b>Import</b> above, or drag files onto the page.</p>
+  </div>
+
+  <!-- ===== Walks: calendar + days on the left, the selected day's map on the right ===== -->
+  <section id="viewWalks" class="view walks" aria-label="Walks">
+    <aside id="rail">
+      <article class="card calCard">
+        <div class="card-h"><div><h2>Activity calendar</h2><p class="sub">Last 26 weeks · brighter is further</p></div></div>
+        <div id="cal" class="chart"></div>
+      </article>
+      <article class="card listCard">
+        <div class="card-h"><h2>Days</h2><span class="sub" id="dayCount"></span></div>
+        <ul id="days"></ul>
+      </article>
+    </aside>
+
+    <article class="card dayPane">
+      <div class="day-head">
+        <button type="button" class="btn icon" id="prevDay" aria-label="Previous day">‹</button>
+        <div class="day-title"><h2 id="dayTitle">–</h2></div>
+        <button type="button" class="btn icon" id="nextDay" aria-label="Next day">›</button>
+        <div class="spacer"></div>
+        <div class="chips" id="dayStats"></div>
+        <div class="legend" id="mapLegend"></div>
+      </div>
+      <div class="day-body">
+        <div class="mapwrap" id="mapWrap">
+          <div id="map"></div>
+          <p id="mapNote" hidden>No track recorded for this day</p>
+        </div>
+        <ul id="dayStops" class="stops" aria-label="Stops"></ul>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== Dashboard: one screen of charts ===== -->
+  <section id="viewDash" class="view dash" aria-label="Dashboard" hidden>
+    <div class="dash-bar">
+      <h2 class="title">Dashboard</h2>
+      <div class="seg" id="range" role="group" aria-label="Date range">
+        <button type="button" data-r="14" class="on">14 days</button>
+        <button type="button" data-r="30">30 days</button>
+        <button type="button" data-r="90">90 days</button>
+        <button type="button" data-r="0">All</button>
+      </div>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <article class="card daily">
+      <div class="card-h">
+        <div><h2>Distance per day</h2><p class="sub" id="dailySub"></p></div>
+        <div class="card-tools">
+          <div class="legend" id="dailyLegend"></div>
+          <button type="button" class="btn small" id="tblToggle" aria-pressed="false">Table</button>
+        </div>
+      </div>
+      <div id="daily" class="chart"></div>
+      <div id="dailyTable" class="tbl" hidden></div>
+    </article>
+
+    <div class="dash-bottom">
+      <article class="card">
+        <div class="card-h"><div><h2>Weekly totals</h2><p class="sub">Monday-start weeks</p></div></div>
+        <div id="weekly" class="chart"></div>
+      </article>
+      <article class="card">
+        <div class="card-h"><div><h2>Weekday pattern</h2><p class="sub">Average km per weekday</p></div></div>
+        <div id="weekday" class="chart"></div>
+      </article>
+      <article class="card">
+        <div class="card-h"><div><h2>Activity mix</h2><p class="sub">Share of distance in range</p></div></div>
+        <div id="mix"></div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<div id="tip" role="tooltip" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib.js?v=202612090939"></script>
+<script src="app.js?v=202612090939"></script>
+</body>
+</html>
