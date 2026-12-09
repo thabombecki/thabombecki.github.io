@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkabout</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css?v=202612090836">
+</head>
+<body>
+<aside id="side">
+  <header>
+    <h1>Walkabout</h1>
+    <p class="sub">Your walks, your map. Data stays in this browser.</p>
+  </header>
+
+  <label id="drop" for="file">
+    <strong>Import</strong> Timeline .json or .gpx
+    <span>click or drop files here</span>
+    <input id="file" type="file" accept=".json,.gpx,application/json" multiple hidden>
+  </label>
+  <p id="msg" role="status"></p>
+
+  <section id="totals"></section>
+  <section>
+    <h2>Last 14 days</h2>
+    <div id="chart" aria-label="Distance per day, last 14 days"></div>
+  </section>
+
+  <label class="check"><input id="foot" type="checkbox" checked> Walking &amp; running only</label>
+
+  <section id="daysWrap">
+    <h2>Days</h2>
+    <ul id="days"></ul>
+  </section>
+
+  <footer><button id="clear" type="button">Clear all data</button></footer>
+</aside>
+<main id="map"></main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib.js?v=202612090836"></script>
+<script src="app.js?v=202612090836"></script>
+</body>
+</html>

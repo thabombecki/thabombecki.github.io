@@ -1,0 +1,85 @@
+[
+ {
+  "startTime": "2026-12-06T06:00:00.000+02:00",
+  "endTime": "2026-12-06T06:25:00.000+02:00",
+  "activity": {
+   "start": "geo:-33.915000,18.377000",
+   "end": "geo:-33.910508,18.386742",
+   "distanceMeters": "1029",
+   "topCandidate": {
+    "type": "walking",
+    "probability": "0.9"
+   }
+  }
+ },
+ {
+  "startTime": "2026-12-06T06:00:00.000+02:00",
+  "endTime": "2026-12-06T06:25:00.000+02:00",
+  "timelinePath": [
+   {
+    "point": "geo:-33.915000,18.377000",
+    "durationMinutesOffsetFromStartTime": "0"
+   },
+   {
+    "point": "geo:-33.914102,18.378948",
+    "durationMinutesOffsetFromStartTime": "5"
+   },
+   {
+    "point": "geo:-33.913203,18.380897",
+    "durationMinutesOffsetFromStartTime": "10"
+   },
+   {
+    "point": "geo:-33.912305,18.382845",
+    "durationMinutesOffsetFromStartTime": "15"
+   },
+   {
+    "point": "geo:-33.911407,18.384793",
+    "durationMinutesOffsetFromStartTime": "20"
+   },
+   {
+    "point": "geo:-33.910508,18.386742",
+    "durationMinutesOffsetFromStartTime": "25"
+   }
+  ]
+ },
+ {
+  "startTime": "2026-12-06T06:25:00.000+02:00",
+  "endTime": "2026-12-06T06:50:00.000+02:00",
+  "visit": {
+   "hierarchyLevel": "0",
+   "probability": "0.8",
+   "topCandidate": {
+    "placeId": "x",
+    "semanticType": "UNKNOWN",
+    "probability": "0.7",
+    "placeLocation": "geo:-33.910508,18.386742"
+   }
+  }
+ },
+ {
+  "startTime": "2026-12-06T06:50:00.000+02:00",
+  "endTime": "2026-12-06T07:00:00.000+02:00",
+  "activity": {
+   "start": "geo:-33.910508,18.386742",
+   "end": "geo:-33.912305,18.393236",
+   "distanceMeters": "632",
+   "topCandidate": {
+    "type": "walking",
+    "probability": "0.9"
+   }
+  }
+ },
+ {
+  "startTime": "2026-12-06T07:10:00.000+02:00",
+  "endTime": "2026-12-06T07:20:00.000+02:00",
+  "activity": {
+   "start": "geo:-33.912305,18.393236",
+   "end": "geo:-33.915000,18.377000",
+   "distanceMeters": "5200",
+   "topCandidate": {
+    "type": "in passenger vehicle",
+    "probability": "0.9"
+   }
+  }
+ }
+]
