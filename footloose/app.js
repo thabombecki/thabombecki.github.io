@@ -5,7 +5,7 @@
 
   /* Activity colours: walking is the brand yellow; the rest are chosen to stay distinct from it on a dark surface. */
   const MODES = [
-    { key: 'walking', name: 'Walking', color: '#ffd60a' },
+    { key: 'walking', name: 'Walking', color: '#d0ee14' },
     { key: 'running', name: 'Running', color: '#ff7a45' },
     { key: 'cycling', name: 'Cycling', color: '#2dd4bf' },
     { key: 'vehicle', name: 'Vehicle / other', color: '#8b90a8' },
@@ -13,7 +13,7 @@
   const MODE = Object.fromEntries(MODES.map(m => [m.key, m]));
   const bucket = mode => (MODE[mode] ? mode : 'vehicle');
   const STOP_COLOR = '#b388ff';
-  const ACCENT = '#ffd60a';
+  const ACCENT = '#d0ee14';
   const DAY_MS = 86400000;
 
   /* ---------- storage (IndexedDB, stays on this device) ---------- */
@@ -383,7 +383,7 @@
   const renderCharts = () => { renderTiles(); renderDaily(); renderWeekly(); renderWeekday(); renderMix(); };
 
   /* ---------- walks: calendar heatmap (single-hue sequential, dark -> bright yellow) ---------- */
-  const RAMP = ['#1f1f26', '#4a3f08', '#8a7109', '#d4b00a', '#ffe14d'];
+  const RAMP = ['#1f1f26', '#38400a', '#6b7a0d', '#a6bd10', '#e1f65a'];
   function renderCal() {
     const box = $('cal');
     if (!days.length) { box.replaceChildren(); return; }
